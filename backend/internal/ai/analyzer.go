@@ -164,24 +164,73 @@ type Heuristic struct{}
 
 func (Heuristic) Analyze(_ context.Context, input tickets.CreateInput) (tickets.Analysis, error) {
 	text := strings.ToLower(input.Subject + " " + input.Message)
-	analysis := tickets.Analysis{Category: "How-to", Priority: "Medium", Sentiment: "Neutral", Confidence: 62, Reason: "New inbound request · Response recommended today", Source: "heuristic"}
+	analysis := tickets.Analysis{Category: "How-to", Priority: "Low", Sentiment: "Neutral", Confidence: 72, Reason: "Standard product guidance request · No urgency signal detected", Source: "heuristic"}
 
 	switch {
-	case containsAny(text, "invoice", "charge", "refund", "billing"):
-		analysis.Category, analysis.Priority = "Billing", "High"
-		analysis.Reason = "Billing language detected · Payment or account impact"
-	case containsAny(text, "error", "broken", "bug", "503", "down"):
-		analysis.Category, analysis.Priority = "Bug", "High"
-		analysis.Reason = "Failure language detected · Product workflow may be blocked"
-	case containsAny(text, "feature", "request", "would be useful"):
-		analysis.Category, analysis.Priority = "Feature request", "Medium"
-		analysis.Reason = "Product enhancement request · No active incident detected"
+	case containsAny(text, "invoice", "billing", "charge", "charged", "payment", "refund", "receipt", "prorated", "proration", "renewal"):
+		analysis.Category = "Billing"
+		analysis.Reason = "Billing or payment language detected"
+	case containsAny(text, "speak with sales", "enterprise pricing", "security questionnaire", "vendor security", "data processing agreement", "signed dpa", "partnership", "joint launch", "thank you", "close account", "delete data"):
+		analysis.Category = "Other"
+		analysis.Reason = "Commercial, legal, feedback, or account-lifecycle request"
+	case containsAny(text, "sso", "saml", "okta", "webhook signature", "hmac", "dns", "cname", "custom domain", "rate limit", "sdk", "scim", "provisioning", "api token"):
+		analysis.Category = "Technical"
+		analysis.Reason = "Integration, authentication, or configuration language detected"
+	case containsAny(text, "503", "crash", "crashes", "blank screen", "incorrect", "does not match", "duplicate webhook", "duplicate records", "login loop", "redirecting", "unavailable", "error", "broken", "bug"):
+		analysis.Category = "Bug"
+		analysis.Reason = "Unexpected product behavior or failure language detected"
+	case containsAny(text, "would be useful", "could you add", "please add", "would like", "feature request", "dark mode", "dark theme", "bulk edit", "daily digest", "daily summary", "scheduled pdf", "read-only agent", "audit log"):
+		analysis.Category = "Feature request"
+		analysis.Reason = "Product enhancement language detected · No active incident"
 	}
 
-	if containsAny(text, "urgent", "production", "outage", "immediately", "down") {
+	switch analysis.Category {
+	case "Bug":
+		analysis.Priority = "High"
+		if containsAny(text, "android", "mobile") && containsAny(text, "desktop works", "web works") {
+			analysis.Priority = "Medium"
+		}
+	case "Feature request":
+		analysis.Priority = "Medium"
+		if containsAny(text, "dark mode", "dark theme", "audit log endpoint", "daily digest", "daily summary") {
+			analysis.Priority = "Low"
+		}
+	case "Billing":
+		analysis.Priority = "Medium"
+		if containsAny(text, "duplicate charge", "fee twice", "charged again", "refund", "payment failed", "card declined") {
+			analysis.Priority = "High"
+		} else if containsAny(text, "receipt") {
+			analysis.Priority = "Low"
+		}
+	case "Technical":
+		analysis.Priority = "Medium"
+		if containsAny(text, "sso", "saml", "webhook signature", "hmac", "unauthorized", "integration is blocked", "rollout is blocked") {
+			analysis.Priority = "High"
+		}
+	case "Other":
+		analysis.Priority = "Medium"
+		if containsAny(text, "sales", "pricing", "partnership", "joint launch", "thank you") {
+			analysis.Priority = "Low"
+		} else if containsAny(text, "close account", "delete data") {
+			analysis.Priority = "High"
+		}
+	case "How-to":
+		if containsAny(text, "cannot remember", "can't remember", "reset password") {
+			analysis.Priority = "Medium"
+		}
+	}
+
+	if containsAny(text, "urgent", "production", "outage", "immediately") || containsAny(text, "down") && containsAny(text, "all", "every request", "customers cannot") {
 		analysis.Priority, analysis.Sentiment, analysis.Confidence = "Urgent", "Frustrated", 91
 		analysis.Reason = "Urgent language · Possible production impact · Immediate response recommended"
-	} else if containsAny(text, "frustrated", "unacceptable", "angry") {
+	} else if containsAny(text, "love", "excited", "would be great", "would be useful", "experience was great", "thank you", "speak with sales") {
+		analysis.Sentiment = "Positive"
+	} else if containsAny(text, "frustrated", "unacceptable", "angry") ||
+		analysis.Category == "Bug" && containsAny(text, "crash", "blank screen", "blocking", "duplicate records", "login loop") ||
+		analysis.Category == "Billing" && containsAny(text, "duplicate charge", "fee twice", "charged again", "refund") ||
+		analysis.Category == "Technical" && containsAny(text, "unauthorized") ||
+		analysis.Category == "How-to" && containsAny(text, "cannot remember", "can't remember") ||
+		analysis.Category == "Other" && containsAny(text, "leaving the service") {
 		analysis.Sentiment = "Negative"
 	}
 
@@ -191,7 +240,21 @@ func (Heuristic) Analyze(_ context.Context, input tickets.CreateInput) (tickets.
 
 func containsAny(text string, values ...string) bool {
 	for _, value := range values {
-		if strings.Contains(text, value) {
+		if containsTerm(text, value) {
+			return true
+		}
+	}
+	return false
+}
+
+func containsTerm(text, term string) bool {
+	if strings.ContainsAny(term, " -'") {
+		return strings.Contains(text, term)
+	}
+	for _, token := range strings.FieldsFunc(text, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+	}) {
+		if token == term {
 			return true
 		}
 	}

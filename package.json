@@ -12,7 +12,8 @@
     "test": "npm run build && node --test tests/rendered-html.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate",
-    "backend:test": "cd backend && go test ./..."
+    "backend:test": "cd backend && go test ./...",
+    "backend:eval": "cd backend && go run ./cmd/eval -dataset testdata/eval/tickets.jsonl -mode heuristic -runs 100"
   },
   "dependencies": {
     "drizzle-orm": "0.45.2",

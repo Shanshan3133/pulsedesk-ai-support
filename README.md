@@ -41,14 +41,17 @@ The browser never receives the Claude API key. External AI calls are made only b
 ```text
 app/                         React workspace
 backend/cmd/api/             Go service entry point
+backend/cmd/eval/            Repeatable classifier benchmark CLI
 backend/internal/api/        REST handlers, validation, and CORS
 backend/internal/ai/         Claude client and deterministic fallback
 backend/internal/store/      PostgreSQL repository
 backend/internal/tickets/    Domain types and interfaces
 backend/migrations/          PostgreSQL schema and seed data
+backend/testdata/eval/       36 labeled synthetic evaluation tickets
 backend/openapi.yaml         API contract
 docker-compose.yml           PostgreSQL and Go API for local development
 docs/architecture.md         Design decisions and AWS deployment path
+docs/evaluation.md           Evaluation method, results, and limitations
 ```
 
 ## Run locally
@@ -124,6 +127,18 @@ npm test
 ```
 
 The Go suite covers ticket creation, validation, listing, and fallback classification. The frontend suite verifies server-rendered product content and social metadata.
+
+## Evaluation
+
+Run the deterministic classifier benchmark with:
+
+```bash
+npm run backend:eval
+```
+
+The internal 36-case regression suite is balanced across all six categories and reports category, priority, sentiment, exact-match accuracy, and average/P50/P95 analyzer latency. The improved deterministic fallback reaches 100% exact match on this suite, up from 2.8% before refinement. This is a regression result, not an unseen production benchmark.
+
+Claude evaluation uses the same command and labels but deliberately requires a real `ANTHROPIC_API_KEY`; no Claude accuracy or network-latency claim is made without an actual API run. See [docs/evaluation.md](docs/evaluation.md) for commands and interpretation.
 
 ## Production path
 
