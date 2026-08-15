@@ -1,0 +1,109 @@
+openapi: 3.1.0
+info:
+  title: PulseDesk Tickets API
+  version: 1.0.0
+  description: Ticket ingestion, AI triage, persistence, and workflow updates.
+servers:
+  - url: http://localhost:8080
+paths:
+  /healthz:
+    get:
+      summary: Check API and database health
+      responses:
+        "200": { description: Healthy }
+        "503": { description: Database unavailable }
+  /tickets:
+    get:
+      summary: List tickets
+      parameters:
+        - { name: category, in: query, schema: { $ref: "#/components/schemas/Category" } }
+        - { name: priority, in: query, schema: { $ref: "#/components/schemas/Priority" } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/Status" } }
+      responses:
+        "200":
+          description: Ticket list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tickets, count]
+                properties:
+                  tickets: { type: array, items: { $ref: "#/components/schemas/Ticket" } }
+                  count: { type: integer }
+    post:
+      summary: Create, analyze, and persist a ticket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTicket" }
+      responses:
+        "201":
+          description: Created ticket
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+        "400": { description: Invalid input }
+        "502": { description: Analysis failed }
+  /tickets/{id}:
+    patch:
+      summary: Update ticket workflow or triage fields
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatchTicket" }
+      responses:
+        "200":
+          description: Updated ticket
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+        "400": { description: Invalid update }
+        "404": { description: Ticket not found }
+components:
+  schemas:
+    Category: { type: string, enum: [Bug, Feature request, Billing, Technical, How-to, Other] }
+    Priority: { type: string, enum: [Urgent, High, Medium, Low] }
+    Sentiment: { type: string, enum: [Frustrated, Negative, Neutral, Positive] }
+    Status: { type: string, enum: [open, in_progress, resolved, closed] }
+    CreateTicket:
+      type: object
+      required: [company, subject, message]
+      properties:
+        company: { type: string }
+        subject: { type: string, maxLength: 240 }
+        message: { type: string, maxLength: 12000 }
+        channel: { type: string, default: Email }
+    PatchTicket:
+      type: object
+      properties:
+        category: { $ref: "#/components/schemas/Category" }
+        priority: { $ref: "#/components/schemas/Priority" }
+        sentiment: { $ref: "#/components/schemas/Sentiment" }
+        status: { $ref: "#/components/schemas/Status" }
+        draft: { type: string }
+    Ticket:
+      type: object
+      required: [id, company, subject, message, category, priority, sentiment, status, confidence, reason, draft, analysis_source, created_at, updated_at]
+      properties:
+        id: { type: string }
+        company: { type: string }
+        subject: { type: string }
+        message: { type: string }
+        channel: { type: string }
+        category: { $ref: "#/components/schemas/Category" }
+        priority: { $ref: "#/components/schemas/Priority" }
+        sentiment: { $ref: "#/components/schemas/Sentiment" }
+        status: { $ref: "#/components/schemas/Status" }
+        confidence: { type: integer, minimum: 0, maximum: 100 }
+        reason: { type: string }
+        draft: { type: string }
+        analysis_source: { type: string, enum: [claude, heuristic, seed] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
