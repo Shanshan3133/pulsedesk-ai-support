@@ -1,0 +1,60 @@
+name: PulseDesk regression
+on:
+  pull_request:
+  push:
+    branches: [main, qa/regression-suite]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pulsedesk
+          POSTGRES_PASSWORD: pulsedesk
+          POSTGRES_DB: pulsedesk
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U pulsedesk" --health-interval 3s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgres://pulsedesk:pulsedesk@127.0.0.1:5432/pulsedesk?sslmode=disable
+      API_ALLOWED_ORIGINS: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          mkdir reports
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/001_init.sql
+          cd backend
+          go test ./...
+          go build -o /tmp/api ./cmd/api
+          /tmp/api > ../reports/api.log 2>&1 &
+          curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:8080/healthz
+        id: backend
+      - run: |
+          pip install -r tests/api/requirements.txt
+          pytest tests/api -q --html=reports/api.html --self-contained-html --junitxml=reports/api.xml
+      - if: always() && steps.backend.outcome == 'success'
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regression
+          path: reports
+          retention-days: 14
