@@ -2,7 +2,7 @@ name: PulseDesk regression
 on:
   pull_request:
   push:
-    branches: [main, qa/regression-suite]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,11 +46,12 @@ jobs:
         id: backend
       - run: |
           pip install -r tests/api/requirements.txt
-          pytest tests/api -q --html=reports/api.html --self-contained-html --junitxml=reports/api.xml
+          pytest tests/api -q --reruns 1 --fail-on-flaky --html=reports/api.html --self-contained-html --junitxml=reports/api.xml
       - if: always() && steps.backend.outcome == 'success'
         run: |
           npm ci
           npx playwright install --with-deps chromium
+          npx tsc --noEmit --skipLibCheck --strict --target es2022 --moduleResolution bundler --module esnext playwright.config.ts tests/browser/*.ts
           npx playwright test
       - uses: actions/upload-artifact@v4
         if: always()
