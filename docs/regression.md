@@ -58,7 +58,11 @@ is a PATCH to the Go API. No outbound email delivery is assumed.
 
 ## Reproduction and fixes
 
-Use commit 4c11ffb on a fresh database for the original behavior.
+Use a fresh database for each run. Compare the following snapshots.
+
+- [Original API, 4c11ffb](https://github.com/Shanshan3133/pulsedesk-ai-support/actions/runs/52399018009) for D1. Use only the pytest results from this run. Its browser installation failed.
+- [Original inbox, 4a89d6c](https://github.com/Shanshan3133/pulsedesk-ai-support/actions/runs/52400224376) for D2 and D3. This keeps the fixed API and the same IPv4 browser setup as the passing run.
+- [Fixed application, 63dee3b](https://github.com/Shanshan3133/pulsedesk-ai-support/actions/runs/52399529309) passed 45 API cases and 26 browser cases.
 
 | Defect | Steps and symptom | Fix | Regression |
 |---|---|---|---|
