@@ -155,3 +155,9 @@ More detail is in [docs/architecture.md](docs/architecture.md).
 ## Current hosted demo
 
 The hosted frontend remains usable without a public backend and clearly identifies itself as `Demo mode`. Configure the API URL at build time to activate the real Go/PostgreSQL/Claude path.
+
+## Regression testing
+
+See the [live test setup, traceability matrix, defect reproductions and review checklist](docs/regression.md).
+Pull requests run Go tests, pytest and Playwright using disposable PostgreSQL.
+Download the regression artifact from GitHub Actions for HTML reports.
