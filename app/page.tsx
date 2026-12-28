@@ -33,13 +33,12 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const [composerOpen, setComposerOpen] = useState(false);
   const [draft, setDraft] = useState(seedTickets[0].draft);
-
+  const [sent, setSent] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [apiMode, setApiMode] = useState<"connecting" | "live" | "demo">(apiBaseURL ? "connecting" : "demo");
   const [apiError, setApiError] = useState("");
   const visibleTickets = useMemo(() => tickets.filter((ticket) => (filter === "All" || ticket.priority === filter || ticket.category === filter) && `${ticket.title} ${ticket.company} ${ticket.id}`.toLowerCase().includes(query.toLowerCase())), [filter, query, tickets]);
   const selected = tickets.find((ticket) => ticket.id === selectedId) ?? tickets[0];
-  const sent = selected.status === "resolved";
 
   useEffect(() => {
     if (!apiBaseURL) return;
@@ -61,7 +60,7 @@ export default function Home() {
     return () => controller.abort();
   }, []);
 
-  function selectTicket(ticket: Ticket) { setSelectedId(ticket.id); setDraft(ticket.draft); }
+  function selectTicket(ticket: Ticket) { setSelectedId(ticket.id); setDraft(ticket.draft); setSent(false); }
   async function submitTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -75,7 +74,7 @@ export default function Home() {
         const response = await fetch(`${apiBaseURL}/tickets`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ company, subject, message, channel: "Email" }) });
         if (!response.ok) { const body = await response.json().catch(() => ({})) as { error?: string }; throw new Error(body.error || "Could not create ticket"); }
         const newTicket = fromApi(await response.json() as ApiTicket);
-        setTickets((current) => [newTicket, ...current]); selectTicket(newTicket); setQuery(""); setFilter("All"); setComposerOpen(false); setAnalyzing(false); setApiMode("live");
+        setTickets((current) => [newTicket, ...current]); selectTicket(newTicket); setFilter("All"); setComposerOpen(false); setAnalyzing(false); setApiMode("live");
         return;
       } catch (error) {
         setApiError(error instanceof Error ? error.message : "Could not reach the Go API"); setAnalyzing(false); return;
@@ -89,7 +88,7 @@ export default function Home() {
       const category = isBilling ? "Billing" : isBug ? "Bug" : "How-to";
       const priority: Priority = urgent ? "Urgent" : isBilling || isBug ? "High" : "Medium";
       const newTicket: Ticket = { id: `TKT-${2482 + tickets.length}`, company, initials: company.split(" ").map((word) => word[0]).join("").slice(0, 2).toUpperCase(), title: subject, preview: message, category, priority, sentiment: urgent ? "Frustrated" : "Neutral", time: "now", channel: "Email", message, score: urgent ? 94 : 68, reason: urgent ? "Urgent language · Possible production impact · Immediate response recommended" : "New inbound request · Response recommended today", draft: `Hi there,\n\nThanks for reaching out about “${subject}.” I've reviewed the details and routed this to the right team. We'll follow up with a concrete next step shortly.\n\nBest,\nAlex`, status: "open", analysisSource: "browser-demo" };
-      setTickets((current) => [newTicket, ...current]); selectTicket(newTicket); setQuery(""); setFilter("All"); setComposerOpen(false); setAnalyzing(false);
+      setTickets((current) => [newTicket, ...current]); selectTicket(newTicket); setFilter("All"); setComposerOpen(false); setAnalyzing(false);
     }, 900);
   }
 
@@ -99,11 +98,11 @@ export default function Home() {
         const response = await fetch(`${apiBaseURL}/tickets/${encodeURIComponent(selected.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "resolved", draft }) });
         if (!response.ok) throw new Error("Could not update ticket");
         const updated = fromApi(await response.json() as ApiTicket);
-        setTickets((current) => current.map((ticket) => ticket.id === updated.id ? updated : ticket)); setApiError("");
+        setTickets((current) => current.map((ticket) => ticket.id === updated.id ? updated : ticket)); setSent(true); setApiError("");
       } catch (error) { setApiError(error instanceof Error ? error.message : "Could not update ticket"); }
       return;
     }
-    setTickets((current) => current.map((ticket) => ticket.id === selected.id ? { ...ticket, status: "resolved", draft } : ticket));
+    setSent(true);
   }
 
   return (
