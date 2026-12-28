@@ -35,7 +35,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: |
+      - name: Go tests and API startup
+        run: |
           mkdir reports
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/001_init.sql
           cd backend
@@ -52,7 +53,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npx tsc --noEmit --skipLibCheck --strict --target es2022 --moduleResolution bundler --module esnext playwright.config.ts tests/browser/*.ts
-          npx playwright test --max-failures=6
+          npx playwright test
       - uses: actions/upload-artifact@v4
         if: always()
         with:
