@@ -8,8 +8,8 @@ permissions:
   contents: read
 jobs:
   regression:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
     services:
       postgres:
         image: postgres:16
@@ -52,7 +52,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npx tsc --noEmit --skipLibCheck --strict --target es2022 --moduleResolution bundler --module esnext playwright.config.ts tests/browser/*.ts
-          npx playwright test
+          npx playwright test --max-failures=6
       - uses: actions/upload-artifact@v4
         if: always()
         with:
